@@ -1,0 +1,62 @@
+[org.gnome.shell]
+enabled-extensions=['feather@featheros']
+favorite-apps=['org.mozilla.firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.featheros.Plume.desktop', 'org.gnome.Settings.desktop', 'org.gnome.Ptyxis.desktop', 'org.gnome.Loupe.desktop', 'org.gnome.Decibels.desktop', 'org.featheros.Calendar.desktop', 'org.featheros.TaskManager.desktop']
+welcome-dialog-last-shown-version='999'
+
+[org.gnome.desktop.interface]
+cursor-theme='Glint-Dark'
+cursor-size=24
+font-name='Inter 10'
+document-font-name='Inter 10'
+accent-color='blue'
+enable-hot-corners=false
+
+[org.gnome.desktop.privacy]
+report-technical-problems=false
+send-software-usage-stats=false
+old-files-age=uint32 7
+
+[org.gnome.nautilus.preferences]
+show-image-thumbnails='always'
+thumbnail-limit=uint64 50
+default-folder-viewer='icon-view'
+
+[org.gnome.mutter]
+overlay-key=''
+edge-tiling=false
+dynamic-workspaces=false
+
+[org.gnome.mutter.keybindings]
+toggle-tiled-left=[]
+toggle-tiled-right=[]
+
+[org.gnome.shell.keybindings]
+toggle-message-tray=['<Super>m']
+show-screenshot-ui=['Print', '<Shift><Super>s']
+
+[org.gnome.desktop.wm.preferences]
+button-layout=':minimize,maximize,close'
+num-workspaces=1
+
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/featheros/fuji.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/featheros/fuji-dark.jpg'
+picture-options='zoom'
+
+[org.gnome.desktop.screensaver]
+picture-uri='file:///usr/share/backgrounds/featheros/fuji.jpg'
+
+[org.gnome.desktop.wm.keybindings]
+maximize=[]
+unmaximize=[]
+switch-to-workspace-left=['<Super>Page_Up', '<Super><Control>Left']
+switch-to-workspace-right=['<Super>Page_Down', '<Super><Control>Right']
+move-to-workspace-left=['<Super><Shift>Page_Up', '<Super><Control><Shift>Left']
+move-to-workspace-right=['<Super><Shift>Page_Down', '<Super><Control><Shift>Right']
+show-desktop=['<Super>d']
+switch-windows=['<Alt>Tab']
+switch-windows-backward=['<Shift><Alt>Tab']
+switch-applications=['<Super>Tab']
+switch-applications-backward=['<Shift><Super>Tab']
+switch-input-source=['<Super>i', 'XF86Keyboard']
+switch-input-source-backward=['<Shift><Super>i', '<Shift>XF86Keyboard']

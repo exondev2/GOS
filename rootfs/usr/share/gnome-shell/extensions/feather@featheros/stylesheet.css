@@ -1,0 +1,381 @@
+/* Feather OS soft-glass UI: airy frosted light glass & deep slate dark glass. */
+.feather-glass { margin: 8px; }
+.feather-dock {
+    border-radius: 16px;
+    border: 1px solid rgba(255,255,255,0.78);
+    padding: 0 14px;
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(255,255,255,0.68);
+    background-gradient-end: rgba(246,249,255,0.44);
+    box-shadow: 0 10px 30px rgba(20,30,50,0.14), inset 0 1px 0 0 rgba(255,255,255,0.92);
+    color: #1f2630;
+    font-size: 13px;
+    font-weight: 500;
+}
+.feather-dock.noblur { background-gradient-direction: none; background-color: rgba(246,249,253,0.90); }
+.feather-dock-taskbar {
+    border-radius: 10px;
+    padding: 0 12px;
+}
+.feather-dock-islands {
+    background-gradient-direction: none;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}
+.feather-island {
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,0.82);
+    padding: 0 12px;
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(255,255,255,0.74);
+    background-gradient-end: rgba(246,249,255,0.52);
+    box-shadow: 0 8px 24px rgba(20,30,50,0.12), inset 0 1px 0 0 rgba(255,255,255,0.94);
+}
+.feather-section { spacing: 8px; }
+.feather-item { spacing: 1px; margin: 0 2px; }
+.feather-button { padding: 4px; border-radius: 11px; color: #1f2630; }
+.feather-button:hover, .feather-button:active { background-color: rgba(255,255,255,0.52); }
+.feather-button:focus { box-shadow: inset 0 0 0 2px rgba(10,132,255,0.8); }
+.feather-dot { width: 5px; height: 4px; border-radius: 2px; background-color: transparent; }
+.feather-dot.on { background-color: rgba(40,48,60,0.70); width: 6px; }
+.feather-separator { width: 1px; height: 32px; margin: 0 4px; background-color: rgba(40,50,65,0.18); }
+.feather-battery { spacing: 4px; }
+.feather-emoji-btn { font-size: 20px; padding: 4px 7px; }
+.feather-dock-search-btn {
+    border-radius: 14px;
+    padding: 6px 14px;
+    background-color: rgba(255,255,255,0.62);
+    border: 1px solid rgba(255,255,255,0.88);
+    color: rgba(31,38,48,0.72);
+    font-size: 13px;
+    min-width: 148px;
+}
+.feather-dock-search-btn:hover { background-color: rgba(255,255,255,0.82); color: #1a2028; }
+.feather-dock-search-inner { spacing: 6px; }
+
+.feather-tooltip {
+    padding: 5px 11px;
+    border-radius: 10px;
+    background-color: rgba(252,253,255,0.94);
+    border: 1px solid rgba(255,255,255,0.90);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+    color: #1a2028;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.feather-menu .popup-menu-content {
+    border-radius: 14px;
+    padding: 6px;
+    margin: 4px;
+    background-color: rgba(248,250,254,0.94);
+    border: 1px solid rgba(255,255,255,0.88);
+    box-shadow: 0 12px 32px rgba(20,30,50,0.16);
+    color: #1a2028;
+}
+.feather-menu { -arrow-rise: 0px; -arrow-base: 0px; -boxpointer-gap: 8px; }
+.feather-menu .popup-menu-item { border-radius: 8px; padding: 6px 12px; color: #1a2028; }
+.feather-menu .popup-menu-item:hover, .feather-menu .popup-menu-item:focus,
+.feather-menu .popup-menu-item.selected { background-color: #0a84ff; color: #ffffff; }
+.feather-panel { spacing: 10px; padding: 10px 12px; min-width: 270px; font-size: 13px; }
+.feather-row { spacing: 8px; }
+.feather-panel-button {
+    border-radius: 10px;
+    padding: 6px 10px;
+    color: #1a2028;
+    background-color: rgba(255,255,255,0.78);
+    border: 1px solid rgba(0,0,0,0.06);
+}
+.feather-panel-button:hover, .feather-panel-button:focus { background-color: #ffffff; }
+.feather-panel .slider {
+    -barlevel-height: 6px;
+    -barlevel-background-color: rgba(30,40,55,0.14);
+    -barlevel-active-background-color: #0a84ff;
+    -slider-handle-radius: 9px;
+    color: #ffffff;
+    height: 22px;
+}
+.feather-hline { height: 1px; background-color: rgba(60,70,85,0.14); }
+.feather-panel .calendar { margin: 0; padding: 0; background-color: transparent; border: none; color: #1a2028; }
+
+/* ---- Soft-glass Dock Search popup (opens upward from dock) ---- */
+.feather-search-popup {
+    width: 560px;
+    border-radius: 18px;
+    padding: 16px;
+    spacing: 12px;
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(252,248,252,0.92);
+    background-gradient-end: rgba(244,248,255,0.90);
+    border: 1px solid rgba(255,255,255,0.92);
+    box-shadow: 0 22px 54px rgba(15,25,45,0.22), inset 0 1px 0 rgba(255,255,255,0.95);
+    color: #1a2028;
+}
+.feather-search-popup-entry {
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 15px;
+    background-color: rgba(255,255,255,0.88);
+    border: 1px solid rgba(10,132,255,0.35);
+    color: #1a2028;
+}
+.feather-search-section-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(26,32,40,0.52);
+    padding: 4px 6px 2px 6px;
+}
+.feather-search-row {
+    border-radius: 10px;
+    padding: 8px 10px;
+    color: #1a2028;
+    background-color: transparent;
+}
+.feather-search-row:hover, .feather-search-row:focus {
+    background-color: rgba(10,132,255,0.14);
+}
+.feather-search-row-box { spacing: 10px; }
+.feather-search-row-sub { font-size: 11px; color: rgba(26,32,40,0.56); }
+
+/* ---- Emoji & GIF picker ---- */
+.feather-emoji-popup {
+    width: 348px;
+    border-radius: 18px;
+    padding: 12px;
+    spacing: 10px;
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(252,248,252,0.94);
+    background-gradient-end: rgba(244,248,255,0.92);
+    border: 1px solid rgba(255,255,255,0.92);
+    box-shadow: 0 18px 46px rgba(15,25,45,0.22);
+    color: #1a2028;
+}
+.feather-emoji-tabs { spacing: 6px; }
+.feather-emoji-tab {
+    border-radius: 10px;
+    padding: 5px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #1a2028;
+    background-color: rgba(255,255,255,0.55);
+}
+.feather-emoji-tab.on { background-color: #0a84ff; color: #ffffff; }
+.feather-emoji-cell {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    font-size: 20px;
+    color: #1a2028;
+}
+.feather-emoji-cell:hover, .feather-emoji-cell:focus {
+    background-color: rgba(10,132,255,0.18);
+}
+
+/* ---- Desktop icons & widgets ---- */
+.feather-launcher { spacing: 22px; padding: 14px 60px; background-color: rgba(240,245,251,0.56); color: #1a2028; }
+.feather-launcher.noblur { background-color: rgba(238,243,249,0.93); }
+.feather-close {
+    padding: 6px;
+    border-radius: 18px;
+    background-color: rgba(255,255,255,0.58);
+    border: 1px solid rgba(255,255,255,0.84);
+    color: #1a2028;
+}
+.feather-search {
+    width: 340px;
+    border-radius: 12px;
+    padding: 9px 14px;
+    color: #1a2028;
+    background-color: rgba(255,255,255,0.62);
+    border: 1px solid rgba(255,255,255,0.88);
+}
+.feather-grid, .feather-grid-row { spacing: 8px; }
+.feather-tile { width: 120px; border-radius: 14px; padding: 12px 8px; font-size: 12px; color: #1a2028; }
+.feather-tile:hover, .feather-tile:focus { background-color: rgba(255,255,255,0.62); }
+.feather-tile-box, .feather-desktop-box { spacing: 6px; }
+.feather-desktop-item {
+    padding: 6px 2px;
+    border-radius: 10px;
+    color: #ffffff;
+    font-size: 12px;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.85);
+}
+.feather-desktop-item:hover, .feather-desktop-item:focus { background-color: rgba(255,255,255,0.22); }
+
+.feather-widget {
+    border-radius: 18px;
+    padding: 14px 16px;
+    spacing: 6px;
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(255,255,255,0.72);
+    background-gradient-end: rgba(244,248,255,0.54);
+    border: 1px solid rgba(255,255,255,0.84);
+    box-shadow: 0 10px 28px rgba(15,25,45,0.14);
+    color: #1a2028;
+    min-width: 170px;
+}
+.feather-widget-clock { font-size: 36px; font-weight: 600; color: #1a2028; }
+.feather-widget-date { font-size: 13px; color: rgba(26,32,40,0.68); }
+.feather-widget-title { font-size: 11px; font-weight: 700; color: rgba(26,32,40,0.55); }
+.feather-widget-stat { font-size: 15px; font-weight: 600; color: #1a2028; }
+.feather-widget-entry {
+    border-radius: 8px;
+    padding: 5px 8px;
+    background-color: rgba(255,255,255,0.76);
+    border: 1px solid rgba(0,0,0,0.08);
+    color: #1a2028;
+}
+
+/* ---- Switch & search hints ---- */
+.feather-panel .toggle-switch { width: 46px; height: 24px; border-radius: 12px; background-color: rgba(30,40,55,0.22); }
+.feather-panel .toggle-switch:checked { background-color: #0a84ff; }
+.feather-search StLabel.hint-text, .feather-search-popup-entry StLabel.hint-text { color: rgba(26,32,40,0.52); }
+
+/* ---- Snapping, dynamic tiling border, clipboard, launcher result ---- */
+.feather-snap-preview { border-radius: 14px; background-color: rgba(10,132,255,0.22); border: 2px solid rgba(10,132,255,0.82); }
+.feather-tile-border { border-radius: 12px; border: 2px solid rgba(10,132,255,0.88); background-color: transparent; }
+.feather-card {
+    border-radius: 16px;
+    padding: 12px;
+    spacing: 10px;
+    color: #1a2028;
+    font-size: 13px;
+    background-color: rgba(248,250,254,0.96);
+    border: 1px solid rgba(255,255,255,0.88);
+    box-shadow: 0 18px 46px rgba(15,25,45,0.18);
+}
+.feather-layouts { spacing: 14px; }
+.feather-zone { border-radius: 6px; background-color: rgba(30,40,55,0.14); }
+.feather-zone:hover, .feather-zone:focus { background-color: #0a84ff; }
+.feather-assist { padding: 24px; spacing: 14px; }
+.feather-assist-row { spacing: 14px; }
+.feather-assist-tile { border-radius: 12px; padding: 8px; color: #1a2028; }
+.feather-assist-tile:hover, .feather-assist-tile:focus { background-color: rgba(10,132,255,0.18); }
+.feather-clipboard { width: 420px; }
+.feather-clip-list { spacing: 4px; }
+.feather-clip { border-radius: 8px; padding: 7px 10px; color: #1a2028; background-color: rgba(30,40,55,0.06); }
+.feather-clip:hover, .feather-clip:focus { background-color: #0a84ff; color: #ffffff; }
+.feather-result {
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-size: 18px;
+    color: #1a2028;
+    background-color: rgba(255,255,255,0.78);
+    border: 1px solid rgba(255,255,255,0.92);
+}
+.feather-panel-button.on { background-color: #0a84ff; color: #ffffff; }
+
+/* ---- Virtual desktops with activity indicators in launcher ---- */
+.feather-desktops { spacing: 10px; }
+.feather-desk, .feather-desk-name {
+    border-radius: 12px;
+    padding: 7px 14px;
+    font-size: 13px;
+    color: #1a2028;
+    background-color: rgba(255,255,255,0.58);
+    border: 1px solid rgba(255,255,255,0.85);
+}
+.feather-desk-name { width: 160px; }
+.feather-desk:hover, .feather-desk:focus { background-color: rgba(255,255,255,0.84); }
+.feather-desk.on { background-color: #0a84ff; border-color: #0a84ff; color: #ffffff; }
+.feather-desk-meta { spacing: 4px; padding-top: 2px; }
+.feather-desk-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background-color: rgba(255,255,255,0.55);
+    color: rgba(26,32,40,0.78);
+}
+.feather-desk.on .feather-desk-badge {
+    background-color: rgba(255,255,255,0.28);
+    color: #ffffff;
+}
+
+/* ---- Dark mode ---- */
+.feather-dark .feather-dock, .feather-dark .feather-island {
+    border-color: rgba(255,255,255,0.16);
+    color: #e9eef5;
+    background-gradient-start: rgba(46,52,66,0.68);
+    background-gradient-end: rgba(22,26,36,0.54);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.34), inset 0 1px 0 0 rgba(255,255,255,0.20);
+}
+.feather-dark .feather-dock.noblur { background-color: rgba(26,30,38,0.92); }
+.feather-dark .feather-button { color: #e9eef5; }
+.feather-dark .feather-button:hover, .feather-dark .feather-button:active { background-color: rgba(255,255,255,0.14); }
+.feather-dark .feather-dot.on { background-color: rgba(235,240,248,0.90); }
+.feather-dark .feather-separator { background-color: rgba(255,255,255,0.18); }
+.feather-dark .feather-dock-search-btn {
+    background-color: rgba(255,255,255,0.10);
+    border-color: rgba(255,255,255,0.18);
+    color: rgba(233,238,245,0.78);
+}
+.feather-dark .feather-dock-search-btn:hover { background-color: rgba(255,255,255,0.18); color: #ffffff; }
+.feather-tooltip.feather-dark { background-color: rgba(34,39,48,0.96); border-color: rgba(255,255,255,0.16); color: #e9eef5; }
+.feather-menu.feather-dark .popup-menu-content {
+    background-color: rgba(30,35,44,0.96);
+    border-color: rgba(255,255,255,0.16);
+    color: #e9eef5;
+}
+.feather-menu.feather-dark .popup-menu-item { color: #e9eef5; }
+.feather-menu.feather-dark .popup-menu-item:hover, .feather-menu.feather-dark .popup-menu-item.selected { color: #ffffff; }
+.feather-menu.feather-dark .feather-panel-button {
+    background-color: rgba(255,255,255,0.10);
+    border-color: rgba(255,255,255,0.16);
+    color: #e9eef5;
+}
+.feather-menu.feather-dark .feather-panel-button:hover { background-color: rgba(255,255,255,0.20); }
+.feather-menu.feather-dark .calendar { color: #e9eef5; }
+.feather-launcher.feather-dark { background-color: rgba(14,18,26,0.64); color: #e9eef5; }
+.feather-launcher.feather-dark.noblur { background-color: rgba(20,24,32,0.94); }
+.feather-launcher.feather-dark .feather-search, .feather-launcher.feather-dark .feather-close {
+    background-color: rgba(255,255,255,0.10);
+    border-color: rgba(255,255,255,0.20);
+    color: #e9eef5;
+}
+.feather-launcher.feather-dark .feather-search StLabel.hint-text,
+.feather-dark .feather-search-popup-entry StLabel.hint-text { color: rgba(233,238,245,0.52); }
+.feather-launcher.feather-dark .feather-tile { color: #e9eef5; }
+.feather-launcher.feather-dark .feather-tile:hover { background-color: rgba(255,255,255,0.14); }
+.feather-dark.feather-card, .feather-dark.feather-search-popup, .feather-dark.feather-emoji-popup {
+    background-gradient-start: rgba(34,40,52,0.96);
+    background-gradient-end: rgba(24,28,38,0.95);
+    border-color: rgba(255,255,255,0.16);
+    color: #e9eef5;
+}
+.feather-dark .feather-search-popup-entry {
+    background-color: rgba(255,255,255,0.08);
+    border-color: rgba(10,132,255,0.50);
+    color: #e9eef5;
+}
+.feather-dark .feather-search-section-title { color: rgba(233,238,245,0.54); }
+.feather-dark .feather-search-row { color: #e9eef5; }
+.feather-dark .feather-search-row:hover, .feather-dark .feather-search-row:focus { background-color: rgba(10,132,255,0.26); }
+.feather-dark .feather-search-row-sub { color: rgba(233,238,245,0.58); }
+.feather-dark .feather-emoji-tab { background-color: rgba(255,255,255,0.10); color: #e9eef5; }
+.feather-dark .feather-emoji-tab.on { background-color: #0a84ff; color: #ffffff; }
+.feather-dark .feather-emoji-cell { color: #e9eef5; }
+.feather-dark.feather-widget {
+    background-gradient-start: rgba(34,40,52,0.78);
+    background-gradient-end: rgba(22,26,34,0.64);
+    border-color: rgba(255,255,255,0.16);
+    color: #e9eef5;
+}
+.feather-dark .feather-widget-clock, .feather-dark .feather-widget-stat { color: #f2f5fa; }
+.feather-dark .feather-widget-date, .feather-dark .feather-widget-title { color: rgba(233,238,245,0.64); }
+.feather-dark .feather-widget-entry { background-color: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.16); color: #e9eef5; }
+.feather-dark .feather-assist-tile, .feather-dark .feather-clip { color: #e9eef5; }
+.feather-dark .feather-clip, .feather-dark .feather-zone { background-color: rgba(255,255,255,0.14); }
+.feather-dark .feather-clip:hover, .feather-dark .feather-zone:hover, .feather-dark .feather-zone:focus { background-color: #0a84ff; }
+.feather-launcher.feather-dark .feather-result { background-color: rgba(255,255,255,0.14); color: #e9eef5; }
+.feather-dark .feather-panel-button.on { background-color: #0a84ff; color: #ffffff; }
+.feather-launcher.feather-dark .feather-desk, .feather-launcher.feather-dark .feather-desk-name {
+    background-color: rgba(255,255,255,0.10);
+    border-color: rgba(255,255,255,0.20);
+    color: #e9eef5;
+}
+.feather-launcher.feather-dark .feather-desk:hover { background-color: rgba(255,255,255,0.22); }
+.feather-launcher.feather-dark .feather-desk.on { background-color: #0a84ff; border-color: #0a84ff; color: #ffffff; }
+.feather-launcher.feather-dark .feather-desk-badge { background-color: rgba(255,255,255,0.14); color: #e9eef5; }

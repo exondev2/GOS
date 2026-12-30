@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.appimage">
+    <comment>Portable Application Image</comment>
+    <glob pattern="*.AppImage"/>
+    <glob pattern="*.appimage"/>
+  </mime-type>
+  <mime-type type="application/vnd.android.package-archive">
+    <comment>Mobile App Package</comment>
+    <glob pattern="*.apk"/>
+  </mime-type>
+  <mime-type type="application/x-apple-diskimage">
+    <comment>Disk Image Package</comment>
+    <glob pattern="*.dmg"/>
+  </mime-type>
+  <mime-type type="application/x-newton-compatible-pkg">
+    <comment>Installer Package</comment>
+    <glob pattern="*.pkg"/>
+  </mime-type>
+  <mime-type type="application/x-msi">
+    <comment>Installer Database</comment>
+    <glob pattern="*.msi"/>
+  </mime-type>
+</mime-info>

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Plume Store
+Comment=Browse, install and manage apps
+Exec=plume-store
+Icon=org.featheros.Plume
+Terminal=false
+Categories=System;PackageManager;
+Keywords=store;apps;install;uninstall;plume;webapp;

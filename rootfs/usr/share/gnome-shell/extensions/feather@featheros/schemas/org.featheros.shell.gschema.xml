@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.featheros.shell" path="/org/featheros/shell/">
+    <key name="toggle-launcher" type="as">
+      <default>['&lt;Super&gt;space']</default>
+      <summary>Open the app launcher</summary>
+    </key>
+    <key name="toggle-search" type="as">
+      <default>['&lt;Alt&gt;space']</default>
+      <summary>Open the quick search bar</summary>
+    </key>
+    <key name="toggle-emoji" type="as">
+      <default>['&lt;Super&gt;period']</default>
+      <summary>Open the emoji and GIF picker</summary>
+    </key>
+    <key name="toggle-fullscreen-app" type="as">
+      <default>['F11']</default>
+      <summary>Make the focused app fill the screen</summary>
+    </key>
+    <key name="dock-style" type="s">
+      <default>'default'</default>
+      <summary>Dock layout style: default, shrink, taskbar, or islands</summary>
+    </key>
+    <key name="dock-icon-size" type="i">
+      <range min="28" max="48"/>
+      <default>40</default>
+      <summary>Dock icon size</summary>
+    </key>
+    <key name="dock-magnify" type="b">
+      <default>true</default>
+      <summary>Gently enlarge dock icons on hover</summary>
+    </key>
+    <key name="dock-search-enabled" type="b">
+      <default>true</default>
+      <summary>Show the search bar on the dock</summary>
+    </key>
+    <key name="dock-show-emoji" type="b">
+      <default>true</default>
+      <summary>Show the emoji and GIF picker icon on the dock</summary>
+    </key>
+    <key name="dock-blur" type="b">
+      <default>true</default>
+      <summary>Frosted glass dock</summary>
+    </key>
+    <key name="dock-blur-strength" type="i">
+      <range min="1" max="10"/>
+      <default>6</default>
+      <summary>How strong the dock blur is</summary>
+    </key>
+    <key name="dock-opacity" type="i">
+      <range min="10" max="95"/>
+      <default>50</default>
+      <summary>How solid the dock tint is</summary>
+    </key>
+    <key name="dock-radius" type="i">
+      <range min="0" max="31"/>
+      <default>16</default>
+      <summary>Roundness of the dock corners</summary>
+    </key>
+    <key name="launcher-blur-strength" type="i">
+      <range min="1" max="10"/>
+      <default>6</default>
+      <summary>How strong the launcher blur is</summary>
+    </key>
+    <key name="launcher-opacity" type="i">
+      <range min="10" max="95"/>
+      <default>52</default>
+      <summary>How solid the launcher tint is</summary>
+    </key>
+    <key name="launcher-icon-size" type="i">
+      <range min="32" max="72"/>
+      <default>52</default>
+      <summary>Launcher icon size</summary>
+    </key>
+    <key name="cursor-style" type="s">
+      <default>'auto'</default>
+      <summary>Pointer theme, or auto to follow light and dark</summary>
+    </key>
+    <key name="frosted-glass" type="b">
+      <default>true</default>
+      <summary>Frosted glass launcher</summary>
+    </key>
+    <key name="snap-left" type="as">
+      <default>['&lt;Super&gt;Left']</default>
+      <summary>Snap the window left</summary>
+    </key>
+    <key name="snap-right" type="as">
+      <default>['&lt;Super&gt;Right']</default>
+      <summary>Snap the window right</summary>
+    </key>
+    <key name="snap-up" type="as">
+      <default>['&lt;Super&gt;Up']</default>
+      <summary>Maximize or snap to the top</summary>
+    </key>
+    <key name="snap-down" type="as">
+      <default>['&lt;Super&gt;Down']</default>
+      <summary>Restore, snap to the bottom or minimize</summary>
+    </key>
+    <key name="snap-layouts" type="as">
+      <default>['&lt;Super&gt;z']</default>
+      <summary>Choose a snap layout</summary>
+    </key>
+    <key name="tiling-enabled" type="b">
+      <default>false</default>
+      <summary>Automatically arrange open windows in a dynamic tiled grid</summary>
+    </key>
+    <key name="tiling-gaps" type="i">
+      <range min="0" max="24"/>
+      <default>8</default>
+      <summary>Gap size between auto-tiled windows</summary>
+    </key>
+    <key name="tiling-active-border" type="b">
+      <default>true</default>
+      <summary>Highlight the focused window when auto-tiling is active</summary>
+    </key>
+    <key name="toggle-auto-tile" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;t']</default>
+      <summary>Toggle dynamic auto-tiling mode</summary>
+    </key>
+    <key name="tile-toggle-floating" type="as">
+      <default>['&lt;Super&gt;f']</default>
+      <summary>Toggle floating state for the focused window</summary>
+    </key>
+    <key name="tile-focus-next" type="as">
+      <default>['&lt;Super&gt;j']</default>
+      <summary>Focus next tiled window</summary>
+    </key>
+    <key name="tile-focus-prev" type="as">
+      <default>['&lt;Super&gt;k']</default>
+      <summary>Focus previous tiled window</summary>
+    </key>
+    <key name="clipboard-history" type="as">
+      <default>['&lt;Super&gt;v']</default>
+      <summary>Clipboard history</summary>
+    </key>
+    <key name="live-wallpaper-enabled" type="b">
+      <default>false</default>
+      <summary>Enable animated or video live wallpaper</summary>
+    </key>
+    <key name="live-wallpaper-uri" type="s">
+      <default>''</default>
+      <summary>URI of the live wallpaper file</summary>
+    </key>
+    <key name="live-wallpaper-pause-maximized" type="b">
+      <default>true</default>
+      <summary>Pause live wallpaper when a window is maximized or fullscreen</summary>
+    </key>
+    <key name="desktop-widgets" type="s">
+      <default>'[]'</default>
+      <summary>JSON list of active desktop widgets and positions</summary>
+    </key>
+    <key name="desktop-positions" type="s">
+      <default>'{}'</default>
+      <summary>JSON map of saved desktop icon coordinates</summary>
+    </key>
+  </schema>
+</schemalist>

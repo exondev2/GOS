@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=/usr/bin/feather-thumbnail
+Exec=/usr/bin/feather-thumbnail %s %i %o
+MimeType=image/png;image/jpeg;image/webp;image/gif;image/bmp;image/tiff;image/avif;image/jxl;
