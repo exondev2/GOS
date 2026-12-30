@@ -1,0 +1,12 @@
+#!/bin/sh
+# What is using the memory right now. Send a screenshot of this.
+free -m
+echo
+echo "  MB  program"
+ps -eo rss=,comm= --sort=-rss | head -22 | awk '{printf "%4d  %s\n", $1/1024, $2}'
+
+echo
+grep PRETTY_NAME /etc/os-release
+echo "internet: $(nmcli networking 2>/dev/null)"
+echo "memory trim: $(systemctl is-active feather-trim.timer 2>/dev/null)"
+journalctl -u feather-trim.service -o cat -n 3 --no-pager 2>/dev/null | grep 'in use'

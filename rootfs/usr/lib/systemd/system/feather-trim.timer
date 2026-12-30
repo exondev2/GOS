@@ -1,0 +1,10 @@
+[Unit]
+Description=Compress idle memory after login, then now and again
+
+[Timer]
+# one minute or so after the desktop is up, then every five minutes
+OnBootSec=90s
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

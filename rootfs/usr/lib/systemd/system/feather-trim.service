@@ -1,0 +1,7 @@
+[Unit]
+Description=Compress memory the idle desktop is not using
+
+[Service]
+Type=oneshot
+Nice=19
+ExecStart=/bin/sh /usr/lib/featheros/trim-memory

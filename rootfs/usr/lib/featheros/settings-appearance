@@ -1,0 +1,136 @@
+#!/usr/bin/python3
+"""Add Feather's sections to GNOME Settings and call Wi-Fi "Internet" there.
+
+GNOME Settings has no plug-ins. GLib can swap one of an app's built-in layout files for another
+(G_RESOURCE_OVERLAYS), so take the layouts from the installed Settings, edit them, and point to them.
+The layouts are read straight out of the program: Fedora only has the "gresource" tool in a
+developer package. Run at image build time and at each boot (Settings may have been updated).
+"""
+import os
+import struct
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+from gi.repository import Gio, GLib
+
+BINARY = os.environ.get('BINARY', '/usr/bin/gnome-control-center')
+OUT = os.environ.get('OUT', '/usr/share/featheros/settings')
+ENV = os.environ.get('ENVFILE', '/etc/environment.d/91-featheros-settings.conf')
+APPS = os.environ.get('APPS', '/usr/share/applications')
+
+GROUP = """<object class="AdwPreferencesGroup">
+  <property name="title">{title}</property>
+  <property name="description">{text}</property>
+  <child>
+    <object class="GtkLinkButton">
+      <property name="uri">feather-appearance:{section}</property>
+      <property name="label">{button}</property>
+    </object>
+  </child>
+</object>"""
+
+# resource name ending: (group title, description, button text, section of the options window)
+SECTIONS = {
+    '/background/cc-background-panel.ui': (
+        'Dock and Launcher', 'Blur, tint, corners and icon size', 'Adjust blur and look', 'dock'),
+    '/mouse/cc-mouse-panel.ui': (
+        'Pointer Style', 'Pointer theme and size', 'Change the mouse pointer', 'pointer'),
+}
+
+
+def resource_sections(path):
+    """The blocks of built-in files inside a program (ELF sections named .gresource*)."""
+    with open(path, 'rb') as f:
+        data = f.read()
+    if data[:5] != b'\x7fELF\x02':
+        raise ValueError('not a 64-bit program')
+    shoff, = struct.unpack_from('<Q', data, 0x28)
+    size, count, names_index = struct.unpack_from('<HHH', data, 0x3a)
+    headers = [struct.unpack_from('<IIQQQQ', data, shoff + i * size) for i in range(count)]
+    names = headers[names_index][4]
+    for name, _type, _flags, _addr, offset, length in headers:
+        start = names + name
+        if data[start:data.index(b'\0', start)].startswith(b'.gresource'):
+            yield data[offset:offset + length]
+
+
+def files(resource, folder='/'):
+    for child in resource.enumerate_children(folder, Gio.ResourceLookupFlags.NONE):
+        if child.endswith('/'):
+            yield from files(resource, folder + child)
+        else:
+            yield folder + child
+
+
+def layouts():
+    found = {}
+    for block in resource_sections(BINARY):
+        resource = Gio.Resource.new_from_data(GLib.Bytes.new(block))
+        for path in files(resource):
+            if path.endswith('.ui'):
+                found[path] = resource.lookup_data(path, Gio.ResourceLookupFlags.NONE).get_data()
+    return found
+
+
+def add_group(xml, title, text, button, section):
+    root = ET.fromstring(xml)
+    page = next(o for o in root.iter('object') if o.get('class') == 'AdwPreferencesPage')
+    child = ET.Element('child')
+    child.append(ET.fromstring(GROUP.format(title=title, text=text, button=button, section=section)))
+    # second on the page, where it is seen without scrolling
+    first = next(i for i, e in enumerate(page) if e.tag == 'child')
+    page.insert(first + 1, child)
+    return root
+
+
+def call_it_internet(xml):
+    root = ET.fromstring(xml)
+    for element in root.iter('property'):
+        if element.text:
+            element.text = element.text.replace('Wi-Fi', 'Internet').replace('Wi‑Fi', 'Internet')
+    return root
+
+
+def rename_in_sidebar():
+    entry = os.path.join(APPS, 'gnome-wifi-panel.desktop')
+    if not os.path.exists(entry):
+        return
+    with open(entry, encoding='utf-8') as f:
+        lines = f.read().splitlines()
+    new = ['Name=Internet' if line.startswith('Name=') else line
+           for line in lines if not line.startswith('Name[')]
+    if new != lines:
+        with open(entry, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(new) + '\n')
+
+
+def main():
+    overlays = []
+    os.makedirs(OUT, exist_ok=True)
+    found = layouts()
+    edits = {end: (lambda xml, args=args: add_group(xml, *args)) for end, args in SECTIONS.items()}
+    edits['/network/cc-wifi-panel.ui'] = call_it_internet
+    for end, edit in edits.items():
+        try:
+            path = next(p for p in found if p.endswith(end))
+            out = os.path.join(OUT, os.path.basename(path))
+            ET.ElementTree(edit(found[path])).write(out, encoding='UTF-8', xml_declaration=True)
+            overlays.append(f'{path}={out}')
+            print('changed', path)
+        except Exception as error:  # a changed layout must not stop the others
+            print(f'Settings: {end} was left as it is: {error!r}', file=sys.stderr)
+    os.makedirs(os.path.dirname(ENV), exist_ok=True)
+    with open(ENV, 'w') as f:
+        f.write(f'G_RESOURCE_OVERLAYS={":".join(overlays)}\n' if overlays else '')
+
+
+def index_apps():
+    subprocess.run(['update-desktop-database', APPS], check=True)
+
+
+for step in (main, rename_in_sidebar, index_apps):
+    try:
+        step()
+    except Exception as error:  # never break the image build
+        print('Settings was left as it is:', repr(error), file=sys.stderr)

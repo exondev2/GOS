@@ -1,0 +1,529 @@
+#!/usr/bin/python3
+"""Plume — Soft-glass App Store for Feather OS.
+
+Supports Fedora native apps (DNF), Flatpak/Flathub, Fedora's default Software store,
+Windows apps (Wine/Bottles), Android apps (Waydroid), macOS apps (Darling, experimental),
+other Linux distro apps (Distrobox), and custom Web/HTML apps via Firefox.
+Always asks for confirmation before installing any subsystem or uninstalling an app.
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+
+import gi
+
+gi.require_version('Gtk', '4.0')
+gi.require_version('Adw', '1')
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+
+sys.path.insert(0, '/usr/bin')
+try:
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('feather_webapp', '/usr/bin/feather-webapp')
+    webapp_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(webapp_mod)
+except Exception:
+    webapp_mod = None
+
+CSS = """
+window.plume-window {
+    background: linear-gradient(135deg, rgba(255,222,232,0.55) 0%, rgba(235,244,255,0.68) 100%);
+}
+.plume-sidebar {
+    background: linear-gradient(180deg, rgba(255,228,236,0.52) 0%, rgba(244,240,250,0.48) 100%);
+    border-right: 1px solid rgba(255,255,255,0.72);
+    padding: 12px 8px;
+}
+.plume-sidebar row {
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin: 2px 4px;
+    color: #1f2630;
+}
+.plume-sidebar row:selected {
+    background: rgba(10,132,255,0.16);
+    color: #0a84ff;
+    font-weight: 600;
+}
+.plume-main {
+    background: rgba(255,255,255,0.88);
+    border-radius: 16px;
+    margin: 10px;
+    padding: 18px 22px;
+    box-shadow: 0 8px 28px rgba(20,30,50,0.08);
+    border: 1px solid rgba(255,255,255,0.92);
+}
+.plume-card {
+    background: rgba(248,250,254,0.92);
+    border: 1px solid rgba(20,30,50,0.07);
+    border-radius: 14px;
+    padding: 14px 16px;
+}
+.plume-pill {
+    border-radius: 16px;
+    padding: 6px 14px;
+    font-weight: 600;
+}
+.plume-title {
+    font-size: 24px;
+    font-weight: 700;
+    color: #1a2028;
+}
+.plume-sub {
+    color: rgba(26,32,40,0.62);
+    font-size: 13px;
+}
+.plume-badge {
+    background: rgba(10,132,255,0.12);
+    color: #0a84ff;
+    border-radius: 10px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+}
+"""
+
+SUBSYSTEMS = [
+    {
+        'id': 'wine',
+        'name': 'Wine & Bottles (Windows Apps)',
+        'desc': 'Trusted compatibility layer to run Windows .exe and .msi programs and games.',
+        'binary': 'wine',
+        'install_cmd': 'sudo dnf install -y wine bottles',
+        'note': 'Downloads Wine and Bottles from Fedora repositories.',
+    },
+    {
+        'id': 'waydroid',
+        'name': 'Waydroid (Android Apps)',
+        'desc': 'Container-based subsystem to run Android .apk apps natively at full speed.',
+        'binary': 'waydroid',
+        'install_cmd': 'sudo dnf install -y waydroid && sudo waydroid init',
+        'note': 'Requires Wayland and downloads the Android base image during initialization.',
+    },
+    {
+        'id': 'darling',
+        'name': 'Darling (macOS Apps — Experimental)',
+        'desc': 'Translation layer for running select macOS command-line tools and .dmg/.pkg packages.',
+        'binary': 'darling',
+        'install_cmd': 'echo "Enabling optional repository..." && sudo dnf copr enable -y g3la/darling || true; sudo dnf install -y darling || echo "Not available for this release yet."',
+        'note': 'Experimental: graphical macOS app support is limited and depends on upstream compatibility.',
+    },
+    {
+        'id': 'distrobox',
+        'name': 'Distrobox (Other Linux Distros)',
+        'desc': 'Run Ubuntu, Debian (.deb), Arch, openSUSE, and Alpine apps seamlessly using Podman containers.',
+        'binary': 'distrobox',
+        'install_cmd': 'sudo dnf install -y distrobox podman',
+        'note': 'Allows installing and launching apps from any major Linux distribution.',
+    },
+    {
+        'id': 'flatpak',
+        'name': 'Flatpak & Flathub',
+        'desc': 'Sandboxed universal Linux apps from Flathub.',
+        'binary': 'flatpak',
+        'install_cmd': 'sudo dnf install -y flatpak && flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo',
+        'note': 'Enables thousands of desktop Linux apps with isolated permissions.',
+    },
+    {
+        'id': 'fedora-software',
+        'name': 'Fedora Software (Default Store)',
+        'desc': 'Include and launch Fedora’s default graphical Software store right alongside Plume.',
+        'binary': 'gnome-software',
+        'install_cmd': 'sudo dnf install -y gnome-software',
+        'note': 'Optional: adds Fedora’s standard Software catalog.',
+    },
+]
+
+FEATURED_APPS = {
+    'discover': [
+        ('VLC Media Player', 'Play virtually any audio or video format.', 'Fedora', 'sudo dnf install -y vlc', 'multimedia-video-player'),
+        ('GIMP', 'Image editing and photo retouching studio.', 'Fedora', 'sudo dnf install -y gimp', 'gimp'),
+        ('Blender', '3D modeling, animation, and rendering suite.', 'Fedora', 'sudo dnf install -y blender', 'blender'),
+        ('VS Code / VSCodium', 'Modern code editor with extensions.', 'Flatpak', 'flatpak install -y flathub com.vscodium.codium', 'text-editor'),
+        ('OBS Studio', 'Screen recording and live streaming.', 'Flatpak', 'flatpak install -y flathub com.obsproject.Studio', 'camera-video'),
+        ('Spotify', 'Music streaming desktop app.', 'Flatpak', 'flatpak install -y flathub com.spotify.Client', 'audio-x-generic'),
+    ],
+    'linux': [
+        ('LibreOffice', 'Full office suite for docs, sheets, and slides.', 'Fedora', 'sudo dnf install -y libreoffice', 'x-office-document'),
+        ('Krita', 'Digital painting and illustration app.', 'Fedora', 'sudo dnf install -y krita', 'applications-graphics'),
+        ('Inkscape', 'Vector graphics editor.', 'Fedora', 'sudo dnf install -y inkscape', 'applications-graphics'),
+        ('Audacity', 'Multi-track audio recorder and editor.', 'Fedora', 'sudo dnf install -y audacity', 'audio-x-generic'),
+        ('Discord', 'Voice, video, and community chat.', 'Flatpak', 'flatpak install -y flathub com.discordapp.Discord', 'internet-chat'),
+        ('Steam', 'PC gaming storefront and launcher.', 'Flatpak', 'flatpak install -y flathub com.valvesoftware.Steam', 'applications-games'),
+    ],
+    'windows': [
+        ('Open Windows .exe / .msi Installer', 'Launch any downloaded Windows installer via Wine.', 'Wine', 'ptyxis -- bash -lc "echo Drop or pass an .exe file to feather-run; read"', 'application-x-executable'),
+        ('Bottles (Wine Manager)', 'Manage isolated Windows app environments cleanly.', 'Windows', 'sudo dnf install -y bottles', 'applications-system'),
+        ('Notepad++ (via Wine)', 'Fast programmer text editor for Windows.', 'Wine', 'ptyxis -- bash -lc "echo Download Notepad++ installer and open with feather-run; read"', 'text-editor'),
+        ('7-Zip (via Wine)', 'Popular Windows archive utility.', 'Wine', 'ptyxis -- bash -lc "echo Download 7-Zip .exe and open with feather-run; read"', 'package-x-generic'),
+    ],
+    'android': [
+        ('Waydroid Session', 'Start the Android app container environment.', 'Waydroid', 'waydroid show-full-ui', 'phone'),
+        ('Install .apk Package', 'Install a local Android APK file.', 'Waydroid', 'ptyxis -- bash -lc "echo Run: feather-run /path/to/app.apk; read"', 'package-x-generic'),
+        ('F-Droid (Android)', 'Open-source Android app catalog inside Waydroid.', 'Waydroid', 'ptyxis -- bash -lc "echo Open F-Droid APK with feather-run; read"', 'system-software-install'),
+    ],
+    'macos': [
+        ('Darling Shell (Experimental)', 'Run supported macOS command-line utilities.', 'Darling', 'ptyxis -- darling shell', 'utilities-terminal'),
+        ('Open .dmg / .pkg File', 'Attempt to open a macOS package via Darling.', 'Darling', 'ptyxis -- bash -lc "echo Experimental: run feather-run /path/to/file.pkg; read"', 'package-x-generic'),
+    ],
+    'distros': [
+        ('Ubuntu Container (APT / .deb)', 'Create a Distrobox Ubuntu environment to install .deb packages.', 'Distrobox', 'ptyxis -- bash -lc "distrobox create --name ubuntu --image ubuntu:24.04 && distrobox enter ubuntu"', 'utilities-terminal'),
+        ('Arch Container (Pacman / AUR)', 'Create a Distrobox Arch environment.', 'Distrobox', 'ptyxis -- bash -lc "distrobox create --name arch --image archlinux:latest && distrobox enter arch"', 'utilities-terminal'),
+        ('Debian Container', 'Create a stable Debian container for Debian packages.', 'Distrobox', 'ptyxis -- bash -lc "distrobox create --name debian --image debian:stable && distrobox enter debian"', 'utilities-terminal'),
+        ('openSUSE Tumbleweed Container', 'Rolling-release openSUSE app container.', 'Distrobox', 'ptyxis -- bash -lc "distrobox create --name suse --image registry.opensuse.org/opensuse/tumbleweed:latest && distrobox enter suse"', 'utilities-terminal'),
+    ],
+}
+
+NAV = [
+    ('discover', 'Discover', 'starred-symbolic'),
+    ('linux', 'Linux & Fedora', 'applications-system-symbolic'),
+    ('windows', 'Windows Apps', 'computer-symbolic'),
+    ('android', 'Android Apps', 'phone-symbolic'),
+    ('macos', 'macOS Apps', 'laptop-symbolic'),
+    ('distros', 'Other Distros', 'network-server-symbolic'),
+    ('webapps', 'Web & HTML Apps', 'web-browser-symbolic'),
+    ('installed', 'Installed', 'emblem-ok-symbolic'),
+    ('subsystems', 'Subsystems', 'preferences-system-symbolic'),
+]
+
+
+class PlumeApp(Adw.Application):
+    def __init__(self, initial_tab='discover'):
+        super().__init__(application_id='org.featheros.Plume', flags=Gio.ApplicationFlags.FLAGS_NONE)
+        self.initial_tab = initial_tab
+        self.current_tab = initial_tab
+
+    def do_activate(self):
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS.encode('utf-8'))
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        win = Adw.ApplicationWindow(
+            application=self,
+            title='Plume Store',
+            default_width=980,
+            default_height=680,
+            css_classes=['plume-window'],
+        )
+        self.win = win
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        header = Adw.HeaderBar()
+        header.set_title_widget(Gtk.Label(label='Plume', css_classes=['heading']))
+        self.search_entry = Gtk.SearchEntry(placeholder_text='Search apps in Plume…')
+        self.search_entry.set_size_request(260, -1)
+        self.search_entry.connect('search-changed', lambda _e: self.render_content())
+        header.pack_end(self.search_entry)
+        root.append(header)
+
+        split = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, vexpand=True)
+        sidebar_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=['plume-sidebar'])
+        sidebar_box.set_size_request(210, -1)
+
+        self.listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        self.listbox.set_vexpand(True)
+        self.rows = {}
+        for tab_id, label, icon_name in NAV:
+            row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            row_box.append(Gtk.Image.new_from_icon_name(icon_name))
+            row_box.append(Gtk.Label(label=label, xalign=0))
+            row = Gtk.ListBoxRow(child=row_box)
+            row.tab_id = tab_id
+            self.listbox.append(row)
+            self.rows[tab_id] = row
+
+        self.listbox.connect('row-selected', self._on_nav_selected)
+        sidebar_box.append(self.listbox)
+        split.append(sidebar_box)
+
+        scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
+        self.main_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, css_classes=['plume-main'])
+        scroll.set_child(self.main_area)
+        split.append(scroll)
+        root.append(split)
+
+        win.set_content(root)
+        target_row = self.rows.get(self.initial_tab, self.rows['discover'])
+        self.listbox.select_row(target_row)
+        win.present()
+
+    def _on_nav_selected(self, _lb, row):
+        if row is not None:
+            self.current_tab = row.tab_id
+            self.render_content()
+
+    def _clear_main(self):
+        while (child := self.main_area.get_first_child()) is not None:
+            self.main_area.remove(child)
+
+    def _run_in_terminal(self, title, cmd):
+        script = f'echo "=== {title} ==="; {cmd}; echo ""; read -p "Press Enter to close..."'
+        subprocess.Popen(['ptyxis', '--', 'bash', '-lc', script])
+
+    def _confirm(self, heading, body, confirm_label, on_yes, destructive=False):
+        dialog = Adw.AlertDialog(heading=heading, body=body)
+        dialog.add_response('cancel', 'Cancel')
+        dialog.add_response('ok', confirm_label)
+        dialog.set_response_appearance(
+            'ok',
+            Adw.ResponseAppearance.DESTRUCTIVE if destructive else Adw.ResponseAppearance.SUGGESTED,
+        )
+        dialog.connect('response', lambda _d, resp: on_yes() if resp == 'ok' else None)
+        dialog.present(self.win)
+
+    def _app_card(self, name, desc, badge, button_label, on_click, icon_name='application-x-executable'):
+        card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14, css_classes=['plume-card'])
+        img = Gtk.Image.new_from_icon_name(icon_name)
+        img.set_pixel_size(40)
+        card.append(img)
+        info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        top.append(Gtk.Label(label=name, xalign=0, css_classes=['heading']))
+        top.append(Gtk.Label(label=badge, css_classes=['plume-badge']))
+        info.append(top)
+        info.append(Gtk.Label(label=desc, xalign=0, wrap=True, css_classes=['plume-sub']))
+        card.append(info)
+        btn = Gtk.Button(label=button_label, valign=Gtk.Align.CENTER, css_classes=['plume-pill', 'suggested-action'])
+        btn.connect('clicked', lambda _b: on_click())
+        card.append(btn)
+        return card
+
+    def render_content(self):
+        self._clear_main()
+        q = self.search_entry.get_text().strip().lower()
+        tab = self.current_tab
+
+        if tab in FEATURED_APPS:
+            titles = {
+                'discover': ('Discover', 'Curated apps across Linux, Windows, Android, macOS, and web apps.'),
+                'linux': ('Linux & Fedora Apps', 'Native Fedora packages, Flatpak apps, and Fedora’s default Software store.'),
+                'windows': ('Windows Apps', 'Powered by Wine & Bottles. Plume will ask before installing Wine if missing.'),
+                'android': ('Android Apps', 'Powered by Waydroid. Install and launch Android .apk apps seamlessly.'),
+                'macos': ('macOS Apps (Experimental)', 'Best-effort compatibility via Darling for supported packages and tools.'),
+                'distros': ('Other Linux Distributions', 'Run Ubuntu/Debian (.deb), Arch, and openSUSE apps using Distrobox.'),
+            }
+            h, sub = titles[tab]
+            self.main_area.append(Gtk.Label(label=h, xalign=0, css_classes=['plume-title']))
+            self.main_area.append(Gtk.Label(label=sub, xalign=0, wrap=True, css_classes=['plume-sub']))
+
+            if tab == 'linux':
+                fedora_installed = shutil.which('gnome-software') is not None
+                self.main_area.append(self._app_card(
+                    'Fedora Software (Default Store)',
+                    'Browse the full official Fedora Software catalog directly.' if fedora_installed
+                    else 'Install Fedora’s default Software store to browse alongside Plume.',
+                    'Fedora',
+                    'Open Store' if fedora_installed else 'Install Store',
+                    lambda: subprocess.Popen(['gnome-software']) if fedora_installed
+                    else self._confirm('Install Fedora Software?',
+                                       'This will install gnome-software from Fedora repositories.',
+                                       'Install',
+                                       lambda: self._run_in_terminal('Fedora Software', 'sudo dnf install -y gnome-software')),
+                    icon_name='system-software-install',
+                ))
+
+            for name, desc, badge, cmd, icon in FEATURED_APPS[tab]:
+                if q and q not in f'{name} {desc} {badge}'.lower():
+                    continue
+                needed = {'Wine': 'wine', 'Waydroid': 'waydroid', 'Darling': 'darling', 'Distrobox': 'distrobox', 'Flatpak': 'flatpak'}.get(badge)
+
+                def make_handler(n=name, c=cmd, req=needed, b=badge):
+                    def handler():
+                        if req and not shutil.which(req):
+                            sub_info = next((s for s in SUBSYSTEMS if s['id'] == req), None)
+                            msg = f'{n} needs the {b} subsystem ({req}). Would you like to install it now?'
+                            self._confirm(f'Install {b} subsystem?', msg, 'Install Subsystem',
+                                          lambda: self._run_in_terminal(sub_info['name'], sub_info['install_cmd']))
+                        else:
+                            self._run_in_terminal(n, c)
+                    return handler
+
+                self.main_area.append(self._app_card(name, desc, badge, 'Install / Open', make_handler(), icon))
+
+        elif tab == 'webapps':
+            self._render_webapps()
+        elif tab == 'installed':
+            self._render_installed(q)
+        elif tab == 'subsystems':
+            self._render_subsystems()
+
+    def _render_webapps(self):
+        self.main_area.append(Gtk.Label(label='Web & HTML Apps', xalign=0, css_classes=['plume-title']))
+        self.main_area.append(Gtk.Label(
+            label='Install any website URL or local .html file as a standalone Firefox app with its own icon.',
+            xalign=0, wrap=True, css_classes=['plume-sub'],
+        ))
+
+        form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, css_classes=['plume-card'])
+        name_e = Gtk.Entry(placeholder_text='App name (e.g. YouTube, My Tool)')
+        url_e = Gtk.Entry(placeholder_text='Website URL (https://...) or path to .html file')
+        icon_e = Gtk.Entry(placeholder_text='Optional custom icon path (.png / .svg) — leave blank to auto-fetch')
+        form.append(name_e)
+        form.append(url_e)
+        form.append(icon_e)
+
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        pick_html = Gtk.Button(label='Pick .html file…', css_classes=['plume-pill'])
+        pick_icon = Gtk.Button(label='Pick icon…', css_classes=['plume-pill'])
+        install_btn = Gtk.Button(label='Install Web App', css_classes=['plume-pill', 'suggested-action'])
+        status = Gtk.Label(label='', xalign=0, css_classes=['plume-sub'])
+
+        def pick_file(entry, title, suffixes):
+            dlg = Gtk.FileDialog(title=title)
+            flt = Gtk.FileFilter(name=title)
+            for s in suffixes:
+                flt.add_suffix(s)
+            store = Gio.ListStore.new(Gtk.FileFilter)
+            store.append(flt)
+            dlg.set_filters(store)
+
+            def done(d, res):
+                try:
+                    entry.set_text(d.open_finish(res).get_path())
+                except GLib.Error:
+                    pass
+            dlg.open(self.win, None, done)
+
+        pick_html.connect('clicked', lambda _b: pick_file(url_e, 'HTML file', ['html', 'htm']))
+        pick_icon.connect('clicked', lambda _b: pick_file(icon_e, 'App icon', ['png', 'svg', 'jpg', 'webp', 'ico']))
+
+        def do_install(_b):
+            n = name_e.get_text().strip()
+            u = url_e.get_text().strip()
+            ic = icon_e.get_text().strip() or None
+            if not n or not u:
+                status.set_text('Please enter both an app name and a URL or HTML file.')
+                return
+            if not webapp_mod:
+                status.set_text('Web app installer helper is unavailable.')
+                return
+            try:
+                res = webapp_mod.install_webapp(n, u, ic)
+                status.set_text(f'Installed “{res["name"]}” — now available in your app launcher!')
+                name_e.set_text('')
+                url_e.set_text('')
+                icon_e.set_text('')
+                self.render_content()
+            except Exception as err:
+                status.set_text(f'Error: {err}')
+
+        install_btn.connect('clicked', do_install)
+        row.append(pick_html)
+        row.append(pick_icon)
+        row.append(install_btn)
+        form.append(row)
+        form.append(status)
+        self.main_area.append(form)
+
+        if webapp_mod:
+            installed = webapp_mod.list_webapps()
+            if installed:
+                self.main_area.append(Gtk.Label(label='Installed Web Apps', xalign=0, css_classes=['heading']))
+                for item in installed:
+                    def make_uninstall(slug=item['slug'], nm=item['name']):
+                        return lambda: self._confirm(
+                            f'Uninstall {nm}?',
+                            'Removes the web app shortcut, icon, and isolated browser profile.',
+                            'Uninstall',
+                            lambda: (webapp_mod.uninstall_webapp(slug), self.render_content()),
+                            destructive=True,
+                        )
+                    card = self._app_card(item['name'], item.get('url', ''), 'Web App', 'Uninstall', make_uninstall(), 'web-browser')
+                    self.main_area.append(card)
+
+    def _render_installed(self, q):
+        self.main_area.append(Gtk.Label(label='Installed Apps', xalign=0, css_classes=['plume-title']))
+        self.main_area.append(Gtk.Label(label='Uninstall web apps, Flatpak apps, or system packages.', xalign=0, css_classes=['plume-sub']))
+
+        # 1. Web apps
+        if webapp_mod:
+            for item in webapp_mod.list_webapps():
+                if q and q not in item['name'].lower():
+                    continue
+                def rm_web(slug=item['slug'], nm=item['name']):
+                    return lambda: self._confirm(
+                        f'Uninstall {nm}?', 'This removes the app and its icon.', 'Uninstall',
+                        lambda: (webapp_mod.uninstall_webapp(slug), self.render_content()), destructive=True)
+                self.main_area.append(self._app_card(item['name'], item.get('url', ''), 'Web App', 'Uninstall', rm_web(), 'web-browser'))
+
+        # 2. Flatpak apps
+        if shutil.which('flatpak'):
+            try:
+                out = subprocess.check_output(['flatpak', 'list', '--app', '--columns=application,name'], text=True, stderr=subprocess.DEVNULL)
+                for line in out.splitlines():
+                    parts = line.split('\t')
+                    if len(parts) >= 2:
+                        app_id, name = parts[0], parts[1]
+                        if q and q not in f'{name} {app_id}'.lower():
+                            continue
+                        def rm_fp(aid=app_id, nm=name):
+                            return lambda: self._confirm(
+                                f'Uninstall {nm}?', f'Remove Flatpak app {aid}?', 'Uninstall',
+                                lambda: self._run_in_terminal(f'Uninstall {nm}', f'flatpak uninstall -y {aid}'), destructive=True)
+                        self.main_area.append(self._app_card(name, app_id, 'Flatpak', 'Uninstall', rm_fp(), 'package-x-generic'))
+            except Exception:
+                pass
+
+        # 3. Quick DNF uninstall box
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, css_classes=['plume-card'])
+        pkg_e = Gtk.Entry(placeholder_text='Enter a Fedora package name to uninstall (e.g. vlc)', hexpand=True)
+        rm_btn = Gtk.Button(label='Uninstall Package', css_classes=['plume-pill', 'destructive-action'])
+        rm_btn.connect('clicked', lambda _b: pkg_e.get_text().strip() and self._confirm(
+            f'Uninstall {pkg_e.get_text().strip()}?',
+            'This removes the package using dnf.',
+            'Uninstall',
+            lambda: self._run_in_terminal('Uninstall package', f'sudo dnf remove -y "{pkg_e.get_text().strip()}"'),
+            destructive=True,
+        ))
+        box.append(pkg_e)
+        box.append(rm_btn)
+        self.main_area.append(box)
+
+    def _render_subsystems(self):
+        self.main_area.append(Gtk.Label(label='Compatibility Subsystems', xalign=0, css_classes=['plume-title']))
+        self.main_area.append(Gtk.Label(
+            label='None of these heavy runtimes are pre-installed so Feather OS stays fast and light. Plume always asks before installing one.',
+            xalign=0, wrap=True, css_classes=['plume-sub'],
+        ))
+        for sub in SUBSYSTEMS:
+            installed = shutil.which(sub['binary']) is not None
+            def make_action(s=sub, inst=installed):
+                if inst:
+                    return lambda: self._confirm(
+                        f'Remove {s["name"]}?',
+                        f'Remove {s["binary"]} from your system?',
+                        'Remove',
+                        lambda: self._run_in_terminal(s['name'], f'sudo dnf remove -y {s["binary"]}'),
+                        destructive=True,
+                    )
+                return lambda: self._confirm(
+                    f'Install {s["name"]}?',
+                    f'{s["desc"]}\n\n{s["note"]}',
+                    'Install',
+                    lambda: self._run_in_terminal(s['name'], s['install_cmd']),
+                )
+            card = self._app_card(
+                sub['name'],
+                sub['desc'],
+                'Installed' if installed else 'Not Installed',
+                'Remove' if installed else 'Install…',
+                make_action(),
+                'emblem-ok-symbolic' if installed else 'system-software-install',
+            )
+            self.main_area.append(card)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--tab', default='discover')
+    args, _ = parser.parse_known_args()
+    app = PlumeApp(initial_tab=args.tab)
+    return app.run([])
+
+
+if __name__ == '__main__':
+    sys.exit(main())

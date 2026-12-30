@@ -1,0 +1,34 @@
+#!/usr/bin/python3
+"""Set or clear a live wallpaper (GIF, WebP, MP4, WebM, MKV)."""
+import os
+import sys
+
+from gi.repository import Gio
+
+SCHEMA_DIR = '/usr/share/gnome-shell/extensions/feather@featheros/schemas'
+
+
+def get_settings():
+    src = Gio.SettingsSchemaSource.new_from_directory(SCHEMA_DIR, Gio.SettingsSchemaSource.get_default(), False)
+    return Gio.Settings.new_full(src.lookup('org.featheros.shell', False), None, None)
+
+
+def main():
+    s = get_settings()
+    if len(sys.argv) < 2 or sys.argv[1] in ('--off', 'off', 'clear'):
+        s.set_boolean('live-wallpaper-enabled', False)
+        s.set_string('live-wallpaper-uri', '')
+        print('Live wallpaper turned off.')
+        return 0
+    path = os.path.abspath(sys.argv[1])
+    if not os.path.exists(path):
+        print(f'File not found: {path}', file=sys.stderr)
+        return 1
+    s.set_string('live-wallpaper-uri', f'file://{path}')
+    s.set_boolean('live-wallpaper-enabled', True)
+    print(f'Live wallpaper set: {path}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

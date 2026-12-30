@@ -1,0 +1,110 @@
+#!/usr/bin/python3
+"""Universal package and app file handler. Prompts to open Plume if a required runtime is missing."""
+import os
+import shutil
+import stat
+import subprocess
+import sys
+
+import gi
+
+gi.require_version('Gtk', '4.0')
+gi.require_version('Adw', '1')
+from gi.repository import Adw, Gtk
+
+
+def notify_or_prompt(title, body, open_store=False):
+    app = Adw.Application(application_id='org.featheros.RunnerDialog')
+
+    def on_activate(a):
+        win = Adw.ApplicationWindow(application=a, title='Open File', default_width=420, default_height=200)
+        dialog = Adw.AlertDialog(heading=title, body=body)
+        dialog.add_response('close', 'Close')
+        if open_store:
+            dialog.add_response('store', 'Open Plume Store')
+            dialog.set_response_appearance('store', Adw.ResponseAppearance.SUGGESTED)
+        dialog.connect('response', lambda _d, r: (
+            subprocess.Popen(['plume-store', '--tab', 'subsystems']) if r == 'store' else None,
+            win.close(),
+        ))
+        win.present()
+        dialog.present(win)
+
+    app.connect('activate', on_activate)
+    app.run([])
+
+
+def run_file(path):
+    if not os.path.exists(path):
+        notify_or_prompt('File not found', f'Could not find:\n{path}')
+        return 1
+    lower = path.lower()
+    if lower.endswith(('.exe', '.msi')):
+        if shutil.which('wine'):
+            cmd = ['wine', 'msiexec', '/i', path] if lower.endswith('.msi') else ['wine', path]
+            subprocess.Popen(cmd, cwd=os.path.dirname(path) or None)
+            return 0
+        notify_or_prompt('Compatibility layer needed',
+                         'This app format needs a compatibility runtime to run. You can install it safely inside Plume Store.',
+                         open_store=True)
+        return 0
+    if lower.endswith('.apk'):
+        if shutil.which('waydroid'):
+            subprocess.Popen(['waydroid', 'app', 'install', path])
+            return 0
+        notify_or_prompt('Mobile runtime needed',
+                         'Installing this package requires the mobile app subsystem. Open Plume Store to review and install it.',
+                         open_store=True)
+        return 0
+    if lower.endswith(('.dmg', '.pkg')):
+        if shutil.which('darling'):
+            subprocess.Popen(['ptyxis', '--', 'darling', 'shell', path])
+            return 0
+        notify_or_prompt('Optional runtime needed',
+                         'This experimental package format needs an optional compatibility layer. Open Plume Store to check availability.',
+                         open_store=True)
+        return 0
+    if lower.endswith('.deb'):
+        if shutil.which('distrobox'):
+            subprocess.Popen(['ptyxis', '--', 'bash', '-lc',
+                              f'echo "Installing package inside container..."; distrobox-enter -- sudo apt install -y "{path}" || read -p "Press Enter..."'])
+            return 0
+        notify_or_prompt('Container subsystem needed',
+                         'This package format can be installed via the container subsystem in Plume Store.',
+                         open_store=True)
+        return 0
+    if lower.endswith('.rpm'):
+        subprocess.Popen(['ptyxis', '--', 'bash', '-lc',
+                          f'sudo dnf install -y "{path}"; read -p "Done. Press Enter to close..."'])
+        return 0
+    if lower.endswith('.appimage'):
+        st = os.stat(path)
+        os.chmod(path, st.st_mode | stat.S_IXUSR)
+        subprocess.Popen([path])
+        return 0
+    if lower.endswith(('.flatpak', '.flatpakref')):
+        if shutil.which('flatpak'):
+            subprocess.Popen(['ptyxis', '--', 'bash', '-lc',
+                              f'flatpak install -y "{path}"; read -p "Done. Press Enter to close..."'])
+            return 0
+        notify_or_prompt('Flatpak subsystem needed',
+                         'Open Plume Store to install Flatpak support first.',
+                         open_store=True)
+        return 0
+    if lower.endswith('.sh'):
+        st = os.stat(path)
+        os.chmod(path, st.st_mode | stat.S_IXUSR)
+        subprocess.Popen(['ptyxis', '--', 'bash', '-lc', f'"{path}"; read -p "Finished. Press Enter..."'])
+        return 0
+    if lower.endswith(('.html', '.htm')):
+        subprocess.Popen(['firefox', 'file://' + os.path.abspath(path)])
+        return 0
+    subprocess.Popen(['gio', 'open', path])
+    return 0
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 2:
+        print('Usage: feather-run <file>')
+        sys.exit(2)
+    sys.exit(run_file(sys.argv[1]))

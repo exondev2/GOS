@@ -1,0 +1,203 @@
+#!/usr/bin/python3
+"""Install, list, and uninstall custom website URLs or local HTML files as standalone Firefox apps."""
+import html
+import json
+import os
+import re
+import shutil
+import sys
+import urllib.parse
+import urllib.request
+
+APPS_DIR = os.path.expanduser('~/.local/share/applications')
+ICONS_DIR = os.path.expanduser('~/.local/share/feather-webapps/icons')
+PROFILES_DIR = os.path.expanduser('~/.local/share/feather-webapps/profiles')
+
+USER_CHROME = """/* Chromeless standalone web app view */
+#TabsToolbar, #nav-bar, #PersonalToolbar, #titlebar-buttonbox-container {
+    visibility: collapse !important;
+}
+#navigator-toolbox {
+    border: none !important;
+}
+"""
+
+PALETTE = ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff9f0a', '#30d158', '#64d2ff']
+
+
+def slugify(name):
+    s = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
+    return s or 'webapp'
+
+
+def make_monogram_svg(name, dest):
+    letter = html.escape((name.strip()[:1] or 'W').upper())
+    color = PALETTE[sum(ord(c) for c in name) % len(PALETTE)]
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="{color}"/>
+  <text x="64" y="84" font-family="Inter, sans-serif" font-size="64" font-weight="700"
+        fill="#ffffff" text-anchor="middle">{letter}</text>
+</svg>
+"""
+    with open(dest, 'w', encoding='utf-8') as f:
+        f.write(svg)
+    return dest
+
+
+def fetch_favicon(url, dest_base):
+    try:
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ('http', 'https'):
+            return None
+        origin = f'{parsed.scheme}://{parsed.netloc}'
+        candidates = []
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                body = resp.read(120000).decode('utf-8', errors='ignore')
+            for m in re.finditer(r'<link[^>]+rel=["\'][^"\']*icon[^"\']*["\'][^>]+href=["\']([^"\']+)["\']', body, re.I):
+                candidates.append(urllib.parse.urljoin(url, m.group(1)))
+        except Exception:
+            pass
+        candidates.append(f'{origin}/favicon.ico')
+        for icon_url in candidates:
+            try:
+                req = urllib.request.Request(icon_url, headers={'User-Agent': 'Mozilla/5.0'})
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    data = resp.read(2 * 1024 * 1024)
+                ctype = (resp.headers.get('Content-Type') or '').lower()
+                ext = '.svg' if 'svg' in ctype or icon_url.lower().endswith('.svg') else '.png' if 'png' in ctype else '.ico'
+                out = f'{dest_base}{ext}'
+                with open(out, 'wb') as f:
+                    f.write(data)
+                if os.path.getsize(out) > 64:
+                    return out
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return None
+
+
+def install_webapp(name, target, icon_path=None):
+    os.makedirs(APPS_DIR, exist_ok=True)
+    os.makedirs(ICONS_DIR, exist_ok=True)
+    os.makedirs(PROFILES_DIR, exist_ok=True)
+
+    slug = slugify(name)
+    profile_dir = os.path.join(PROFILES_DIR, slug)
+    chrome_dir = os.path.join(profile_dir, 'chrome')
+    os.makedirs(chrome_dir, exist_ok=True)
+
+    # Chromeless Firefox userChrome + enable custom stylesheet pref
+    with open(os.path.join(chrome_dir, 'userChrome.css'), 'w', encoding='utf-8') as f:
+        f.write(USER_CHROME)
+    with open(os.path.join(profile_dir, 'user.js'), 'w', encoding='utf-8') as f:
+        f.write('user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);\n')
+        f.write('user_pref("browser.tabs.inTitlebar", 0);\n')
+        f.write('user_pref("datareporting.healthreport.uploadEnabled", false);\n')
+        f.write('user_pref("toolkit.telemetry.enabled", false);\n')
+
+    # Convert local path to file:// URI if needed
+    uri = target.strip()
+    if os.path.exists(uri):
+        uri = 'file://' + os.path.abspath(uri)
+    elif not uri.startswith(('http://', 'https://', 'file://')):
+        uri = 'https://' + uri
+
+    # Always ensure an icon exists
+    final_icon = None
+    dest_base = os.path.join(ICONS_DIR, slug)
+    if icon_path and os.path.isfile(icon_path):
+        ext = os.path.splitext(icon_path)[1].lower() or '.png'
+        final_icon = f'{dest_base}{ext}'
+        shutil.copy2(icon_path, final_icon)
+    else:
+        if uri.startswith(('http://', 'https://')):
+            final_icon = fetch_favicon(uri, dest_base)
+        if not final_icon:
+            final_icon = make_monogram_svg(name, f'{dest_base}.svg')
+
+    desktop_path = os.path.join(APPS_DIR, f'feather-webapp-{slug}.desktop')
+    desktop_content = f"""[Desktop Entry]
+Type=Application
+Name={name}
+Exec=firefox --no-remote --profile "{profile_dir}" --class=feather-app-{slug} --new-window "{uri}"
+Icon={final_icon}
+Terminal=false
+Categories=Network;WebBrowser;
+StartupWMClass=feather-app-{slug}
+X-Feather-WebApp=true
+X-Feather-WebApp-Slug={slug}
+X-Feather-WebApp-URL={uri}
+"""
+    with open(desktop_path, 'w', encoding='utf-8') as f:
+        f.write(desktop_content)
+    return {'slug': slug, 'name': name, 'url': uri, 'icon': final_icon, 'desktop': desktop_path}
+
+
+def list_webapps():
+    items = []
+    if not os.path.isdir(APPS_DIR):
+        return items
+    for fname in sorted(os.listdir(APPS_DIR)):
+        if not fname.startswith('feather-webapp-') or not fname.endswith('.desktop'):
+            continue
+        p = os.path.join(APPS_DIR, fname)
+        meta = {'desktop': p}
+        with open(p, encoding='utf-8', errors='ignore') as f:
+            for line in f:
+                if '=' in line:
+                    k, v = line.strip().split('=', 1)
+                    if k == 'Name':
+                        meta['name'] = v
+                    elif k == 'Icon':
+                        meta['icon'] = v
+                    elif k == 'X-Feather-WebApp-Slug':
+                        meta['slug'] = v
+                    elif k == 'X-Feather-WebApp-URL':
+                        meta['url'] = v
+        if 'slug' in meta:
+            items.append(meta)
+    return items
+
+
+def uninstall_webapp(slug):
+    desktop = os.path.join(APPS_DIR, f'feather-webapp-{slug}.desktop')
+    if os.path.exists(desktop):
+        os.remove(desktop)
+    profile = os.path.join(PROFILES_DIR, slug)
+    if os.path.isdir(profile):
+        shutil.rmtree(profile, ignore_errors=True)
+    if os.path.isdir(ICONS_DIR):
+        for fname in os.listdir(ICONS_DIR):
+            if fname.startswith(f'{slug}.'):
+                try:
+                    os.remove(os.path.join(ICONS_DIR, fname))
+                except OSError:
+                    pass
+    return True
+
+
+def main():
+    if len(sys.argv) < 2:
+        print('Usage: feather-webapp install <name> <url-or-html> [icon] | list | uninstall <slug>')
+        return 2
+    cmd = sys.argv[1]
+    if cmd == 'install' and len(sys.argv) >= 4:
+        res = install_webapp(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) >= 5 else None)
+        print(json.dumps(res, indent=2))
+        return 0
+    if cmd == 'list':
+        print(json.dumps(list_webapps(), indent=2))
+        return 0
+    if cmd == 'uninstall' and len(sys.argv) >= 3:
+        uninstall_webapp(sys.argv[2])
+        print(json.dumps({'removed': sys.argv[2]}))
+        return 0
+    print('Invalid arguments', file=sys.stderr)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

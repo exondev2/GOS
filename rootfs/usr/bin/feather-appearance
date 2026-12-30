@@ -1,0 +1,296 @@
+#!/usr/bin/python3
+"""Dock, launcher, tiling, live wallpaper, widget and pointer options."""
+import json
+import os
+import sys
+
+import gi
+
+gi.require_version('Gtk', '4.0')
+gi.require_version('Adw', '1')
+from gi.repository import Adw, Gio, GLib, Gtk
+
+sys.path.insert(0, '/usr/lib/featheros')
+import pointers  # noqa: E402
+
+SCHEMA_DIR = '/usr/share/gnome-shell/extensions/feather@featheros/schemas'
+
+
+def settings():
+    source = Gio.SettingsSchemaSource.new_from_directory(SCHEMA_DIR, Gio.SettingsSchemaSource.get_default(), False)
+    return Gio.Settings.new_full(source.lookup('org.featheros.shell', False), None, None)
+
+
+def cursor_themes():
+    found = set()
+    for base in [GLib.get_user_data_dir(), os.path.expanduser('~'), *GLib.get_system_data_dirs()]:
+        icons = os.path.join(base, '.icons' if base == os.path.expanduser('~') else 'icons')
+        if os.path.isdir(icons):
+            found.update(n for n in os.listdir(icons)
+                         if n != 'default' and os.path.isdir(os.path.join(icons, n, 'cursors')))
+    return sorted(found)
+
+
+def combo(title, names, values, current, chosen):
+    row = Adw.ComboRow(title=title, model=Gtk.StringList.new(names))
+    row.set_selected(values.index(current) if current in values else 0)
+    row.connect('notify::selected', lambda r, _p: chosen(values[r.get_selected()]))
+    return row
+
+
+def pointer_group(s):
+    desktop = Gio.Settings(schema_id='org.gnome.desktop.interface')
+    group = Adw.PreferencesGroup(title='Mouse pointer')
+    sizes = [24, 32, 48, 64, 96]
+    values = []
+    updating = False
+
+    style = Adw.ComboRow(title='Style')
+
+    def fill(select):
+        nonlocal updating, values
+        updating = True
+        themes = cursor_themes()
+        values = ['auto', *themes]
+        style.set_model(Gtk.StringList.new(['Match light and dark theme', *[t.replace('-', ' ') for t in themes]]))
+        style.set_selected(values.index(select) if select in values else 0)
+        updating = False
+        remove.set_visible(pointers.is_added(select))
+
+    def chosen(*_):
+        if not updating:
+            value = values[style.get_selected()]
+            s.set_string('cursor-style', value)
+            remove.set_visible(pointers.is_added(value))
+
+    size = combo('Size', [str(n) for n in sizes], sizes, desktop.get_int('cursor-size'),
+                 lambda v: desktop.set_int('cursor-size', v))
+
+    def tell(widget, heading, text):
+        dialog = Adw.AlertDialog(heading=heading, body=text)
+        dialog.add_response('ok', 'OK')
+        dialog.present(widget.get_root())
+
+    def use(name):
+        fill(name)
+        s.set_string('cursor-style', name)
+
+    def choose(widget, title, patterns, then):
+        dialog = Gtk.FileDialog(title=title)
+        accept = Gtk.FileFilter(name=title)
+        for pattern in patterns:
+            accept.add_suffix(pattern)
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(accept)
+        dialog.set_filters(filters)
+
+        def done(d, result):
+            try:
+                path = d.open_finish(result).get_path()
+            except GLib.Error:
+                return
+            try:
+                use(then(path))
+            except Exception as error:
+                tell(widget, 'This pointer could not be added', str(error))
+
+        dialog.open(widget.get_root(), None, done)
+
+    tip = Adw.ComboRow(title='Clicking point of your picture', model=Gtk.StringList.new(list(pointers.HOTSPOTS)))
+
+    def action(title, subtitle, clicked):
+        row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
+        row.add_suffix(Gtk.Image.new_from_icon_name('list-add-symbolic'))
+        row.connect('activated', clicked)
+        return row
+
+    own = Adw.PreferencesGroup(title='Your own pointer')
+    own.add(action('Add a pointer theme', 'A downloaded .tar.gz, .tar.xz or .zip file',
+                   lambda row: choose(row, 'Pointer theme', ['tar.gz', 'tar.xz', 'tgz', 'tar.bz2', 'zip'],
+                                      lambda path: pointers.add_theme(path)[0])))
+    own.add(tip)
+    own.add(action('Use a picture as the pointer', 'A PNG or SVG with a see-through background',
+                   lambda row: choose(row, 'Picture', ['png', 'svg', 'cur'],
+                                      lambda path: pointers.from_picture(path, list(pointers.HOTSPOTS)[tip.get_selected()]))))
+
+    remove = Gtk.Button(label='Remove this pointer', halign=Gtk.Align.CENTER, margin_top=12,
+                        css_classes=['destructive-action'])
+
+    def removed(_button):
+        name = values[style.get_selected()]
+        use('auto')
+        pointers.remove(name)
+        fill('auto')
+
+    remove.connect('clicked', removed)
+    style.connect('notify::selected', chosen)
+    fill(s.get_string('cursor-style'))
+    group.add(style)
+    group.add(size)
+    reset = Gtk.Button(label='Reset pointer', halign=Gtk.Align.CENTER, margin_top=12)
+
+    def restore(_button):
+        style.set_selected(0)
+        size.set_selected(0)
+        s.reset('cursor-style')
+        desktop.reset('cursor-size')
+
+    reset.connect('clicked', restore)
+    group.add(reset)
+    group.add(remove)
+    return group, own
+
+
+def wallpaper_group(s):
+    group = Adw.PreferencesGroup(title='Live Wallpaper',
+                                 description='Animated GIF/WebP or looping video wallpaper (.mp4, .webm, .mkv).')
+    enabled = Adw.SwitchRow(title='Enable live wallpaper')
+    s.bind('live-wallpaper-enabled', enabled, 'active', Gio.SettingsBindFlags.DEFAULT)
+    pause = Adw.SwitchRow(title='Pause when a window is maximized')
+    s.bind('live-wallpaper-pause-maximized', pause, 'active', Gio.SettingsBindFlags.DEFAULT)
+    pick = Adw.ActionRow(title='Choose animated image or video…',
+                         subtitle=s.get_string('live-wallpaper-uri') or 'None selected',
+                         activatable=True)
+    pick.add_suffix(Gtk.Image.new_from_icon_name('folder-open-symbolic'))
+
+    def on_pick(row):
+        dialog = Gtk.FileDialog(title='Live Wallpaper')
+        flt = Gtk.FileFilter(name='GIF, WebP, or Video')
+        for ext in ('gif', 'webp', 'mp4', 'webm', 'mkv', 'mov'):
+            flt.add_suffix(ext)
+        store = Gio.ListStore.new(Gtk.FileFilter)
+        store.append(flt)
+        dialog.set_filters(store)
+
+        def done(d, res):
+            try:
+                path = d.open_finish(res).get_path()
+                uri = f'file://{path}'
+                s.set_string('live-wallpaper-uri', uri)
+                s.set_boolean('live-wallpaper-enabled', True)
+                pick.set_subtitle(uri)
+            except GLib.Error:
+                pass
+        dialog.open(row.get_root(), None, done)
+
+    pick.connect('activated', on_pick)
+    group.add(enabled)
+    group.add(pause)
+    group.add(pick)
+    return group
+
+
+def widgets_group(s):
+    group = Adw.PreferencesGroup(title='Desktop Widgets', description='Add lightweight widgets directly onto your desktop.')
+
+    def add_w(wtype):
+        try:
+            arr = json.loads(s.get_string('desktop-widgets') or '[]')
+        except Exception:
+            arr = []
+        arr.append({'id': f'{wtype}-{GLib.get_monotonic_time()}', 'type': wtype, 'x': 80 + len(arr) * 28, 'y': 60 + len(arr) * 28})
+        s.set_string('desktop-widgets', json.dumps(arr))
+
+    for wtype, label in [('clock', 'Clock & Date'), ('calc', 'Quick Calculator'),
+                         ('shortcuts', 'App Shortcuts'), ('sysmon', 'System Monitor'),
+                         ('note', 'Quick Note'), ('calendar', 'Mini Calendar')]:
+        row = Adw.ActionRow(title=f'Add {label}', activatable=True)
+        row.add_suffix(Gtk.Image.new_from_icon_name('list-add-symbolic'))
+        row.connect('activated', lambda _r, t=wtype: add_w(t))
+        group.add(row)
+
+    clear_row = Adw.ActionRow(title='Remove all desktop widgets', activatable=True)
+    clear_row.add_suffix(Gtk.Image.new_from_icon_name('edit-clear-symbolic'))
+    clear_row.connect('activated', lambda _r: s.set_string('desktop-widgets', '[]'))
+    group.add(clear_row)
+    return group
+
+
+TITLES = {'pointer': 'Mouse Pointer', 'dock': 'Dock, Launcher & Desktop', None: 'Appearance & Desktop'}
+
+
+def build(app, section=None):
+    old = app.props.active_window
+    if old:
+        if old.get_title() == TITLES[section]:
+            old.present()
+            return
+        old.destroy()
+    s = settings()
+    page = Adw.PreferencesPage()
+    if section != 'dock':
+        for part in pointer_group(s):
+            page.add(part)
+
+    if section != 'pointer':
+        dock_group = Adw.PreferencesGroup(title='Dock')
+        dock_style = combo(
+            'Dock style',
+            ['Default (Full glass bar)', 'Compact (Shrink)', 'Floating Taskbar', 'Islands (Separate pills)'],
+            ['default', 'shrink', 'taskbar', 'islands'],
+            s.get_string('dock-style'),
+            lambda v: s.set_string('dock-style', v),
+        )
+        dock_group.add(dock_style)
+        for key, title, limits in (
+            ('dock-search-enabled', 'Show search bar on dock', None),
+            ('dock-show-emoji', 'Pin emoji & GIF icon on dock', None),
+            ('dock-magnify', 'Enlarge icons gently on hover', None),
+            ('dock-blur', 'Frosted glass blur', None),
+            ('dock-blur-strength', 'Blur strength', (1, 10, 1)),
+            ('dock-opacity', 'Tint (%)', (10, 95, 5)),
+            ('dock-radius', 'Corner roundness', (0, 31, 1)),
+            ('dock-icon-size', 'Icon size', (28, 48, 2)),
+        ):
+            widget = Adw.SpinRow.new_with_range(*limits) if limits else Adw.SwitchRow()
+            widget.set_title(title)
+            s.bind(key, widget, 'value' if limits else 'active', Gio.SettingsBindFlags.DEFAULT)
+            dock_group.add(widget)
+        page.add(dock_group)
+
+        tile_group = Adw.PreferencesGroup(title='Auto-Tile (Dynamic Window Layout)',
+                                          description='Toggle anytime with Super+Shift+T. Float a window with Super+F.')
+        for key, title, limits in (
+            ('tiling-enabled', 'Enable Auto-Tile', None),
+            ('tiling-gaps', 'Window gaps (px)', (0, 24, 2)),
+            ('tiling-active-border', 'Highlight active window', None),
+        ):
+            widget = Adw.SpinRow.new_with_range(*limits) if limits else Adw.SwitchRow()
+            widget.set_title(title)
+            s.bind(key, widget, 'value' if limits else 'active', Gio.SettingsBindFlags.DEFAULT)
+            tile_group.add(widget)
+        page.add(tile_group)
+
+        launch_group = Adw.PreferencesGroup(title='Launcher')
+        for key, title, limits in (
+            ('frosted-glass', 'Blur', None),
+            ('launcher-blur-strength', 'Blur strength', (1, 10, 1)),
+            ('launcher-opacity', 'Tint (%)', (10, 95, 5)),
+            ('launcher-icon-size', 'Icon size', (32, 72, 4)),
+        ):
+            widget = Adw.SpinRow.new_with_range(*limits) if limits else Adw.SwitchRow()
+            widget.set_title(title)
+            s.bind(key, widget, 'value' if limits else 'active', Gio.SettingsBindFlags.DEFAULT)
+            launch_group.add(widget)
+        page.add(launch_group)
+
+        page.add(wallpaper_group(s))
+        page.add(widgets_group(s))
+
+    view = Adw.ToolbarView(content=page)
+    view.add_top_bar(Adw.HeaderBar())
+    Adw.ApplicationWindow(application=app, title=TITLES[section], content=view,
+                          default_width=480, default_height=700).present()
+
+
+app = Adw.Application(application_id='org.featheros.Appearance', flags=Gio.ApplicationFlags.HANDLES_OPEN)
+
+
+def opened(app, files, *_):
+    section = files[0].get_uri().partition(':')[2].strip('/')
+    build(app, section if section in TITLES else None)
+
+
+app.connect('activate', lambda a: build(a))
+app.connect('open', opened)
+sys.exit(app.run(sys.argv))

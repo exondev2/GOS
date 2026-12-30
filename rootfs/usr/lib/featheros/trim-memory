@@ -1,0 +1,26 @@
+#!/bin/sh
+# Feather OS Minimal: keep the idle desktop under its memory budget.
+# Parts of GNOME are used once at login and then sit in memory. Ask the kernel to move such idle
+# pages into compressed RAM (zram). Nothing is closed; a page comes back when it is needed again.
+# Only the idle desktop is trimmed: when programs are really in use, this does nothing.
+TARGET_MB=${TARGET_MB:-750}
+BUSY_MB=${BUSY_MB:-1400}          # above this, someone is working: leave it alone
+MEMINFO=${MEMINFO:-/proc/meminfo}
+CGROUP=${CGROUP:-/sys/fs/cgroup}
+
+used=$(awk '/^MemTotal:/ {t=$2} /^MemAvailable:/ {a=$2} END {print int((t-a)/1024)}' "$MEMINFO")
+if [ "$used" -le "$TARGET_MB" ] || [ "$used" -ge "$BUSY_MB" ]; then
+    echo "in use: $used MB, nothing to do"
+    exit 0
+fi
+echo "in use: $used MB, trimming idle memory"
+
+# a little more than the excess, because compressed pages still take some room
+want=$(( (used - TARGET_MB) * 3 / 2 ))
+for slice in user.slice system.slice; do
+    file=$CGROUP/$slice/memory.reclaim
+    [ -w "$file" ] || continue
+    # fails harmlessly when less than asked for could be moved
+    echo "${want}M swappiness=200" > "$file" 2>/dev/null || true
+done
+exit 0
