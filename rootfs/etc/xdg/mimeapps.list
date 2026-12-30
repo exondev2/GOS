@@ -1,0 +1,25 @@
+[Added Associations]
+x-scheme-handler/feather-appearance=org.featheros.Appearance.desktop;
+application/x-ms-dos-executable=org.featheros.Runner.desktop;
+application/x-msi=org.featheros.Runner.desktop;
+application/vnd.debian.binary-package=org.featheros.Runner.desktop;
+application/x-rpm=org.featheros.Runner.desktop;
+application/vnd.appimage=org.featheros.Runner.desktop;
+application/vnd.android.package-archive=org.featheros.Runner.desktop;
+application/x-apple-diskimage=org.featheros.Runner.desktop;
+application/x-newton-compatible-pkg=org.featheros.Runner.desktop;
+application/vnd.flatpak=org.featheros.Runner.desktop;
+application/vnd.flatpak.ref=org.featheros.Runner.desktop;
+
+[Default Applications]
+x-scheme-handler/feather-appearance=org.featheros.Appearance.desktop
+application/x-ms-dos-executable=org.featheros.Runner.desktop
+application/x-msi=org.featheros.Runner.desktop
+application/vnd.debian.binary-package=org.featheros.Runner.desktop
+application/x-rpm=org.featheros.Runner.desktop
+application/vnd.appimage=org.featheros.Runner.desktop
+application/vnd.android.package-archive=org.featheros.Runner.desktop
+application/x-apple-diskimage=org.featheros.Runner.desktop
+application/x-newton-compatible-pkg=org.featheros.Runner.desktop
+application/vnd.flatpak=org.featheros.Runner.desktop
+application/vnd.flatpak.ref=org.featheros.Runner.desktop
